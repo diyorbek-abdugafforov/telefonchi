@@ -1,6 +1,26 @@
+import { handleMockApi } from './mockData';
+
 const API_URL = '/api';
 
+// Vercel yoki serverless static hosting muhitida ishlayotganini aniqlash
+let isMockOnly = typeof window !== 'undefined' && (
+  window.location.hostname.includes('vercel.app') ||
+  window.location.hostname.includes('vercel') ||
+  window.location.hostname.includes('netlify.app') ||
+  window.location.hostname.includes('github.io')
+);
+
 export async function apiRequest(endpoint, options = {}) {
+  // Agar Vercel yoki statik xostingda bo'lsa, to'g'ridan-to'g'ri frontend mock tizimiga yo'naltirish
+  if (isMockOnly) {
+    try {
+      return await handleMockApi(endpoint, options);
+    } catch (err) {
+      console.error(`Mock API Error on ${endpoint}:`, err);
+      throw err;
+    }
+  }
+
   const token = localStorage.getItem('token');
   
   const headers = {
@@ -27,20 +47,27 @@ export async function apiRequest(endpoint, options = {}) {
       data = await res.json();
     } else {
       const text = await res.text();
-      if (!res.ok) {
-        if (res.status === 404) {
-          throw new Error("Backend server topilmadi (404 xatosi). Vercel faqat frontendni ochgan, backend server ulanmagan.");
-        }
-        throw new Error(`Serverda xatolik (${res.status}): ${text.slice(0, 80)}`);
+      // Vercel yoki Nginx 404 HTML sahifa qaytarganda mock tizimga o'tish
+      if (!res.ok || text.startsWith('<!DOCTYPE') || text.startsWith('<html') || text.includes('The page could not be found')) {
+        console.warn(`[API] Server HTML/404 qaytardi (${res.status}). Frontend avtonom mock tizimiga o'tilmoqda.`);
+        isMockOnly = true;
+        return await handleMockApi(endpoint, options);
       }
       try {
         data = JSON.parse(text);
       } catch (e) {
-        throw new Error("Serverdan noto'g'ri formatdagi javob qaytdi");
+        console.warn(`[API] JSON parse xatoligi. Frontend avtonom mock tizimiga o'tilmoqda.`);
+        isMockOnly = true;
+        return await handleMockApi(endpoint, options);
       }
     }
 
     if (!res.ok) {
+      if (res.status === 404) {
+        console.warn(`[API] 404 xatosi. Frontend mock tizimiga o'tilmoqda.`);
+        isMockOnly = true;
+        return await handleMockApi(endpoint, options);
+      }
       if (res.status === 401 || res.status === 403) {
         if (data.error && data.error.includes('majburan yopildi')) {
           localStorage.removeItem('token');
@@ -52,7 +79,9 @@ export async function apiRequest(endpoint, options = {}) {
 
     return data;
   } catch (err) {
-    console.error(`API Error on ${endpoint}:`, err);
-    throw err;
+    // Agar tarmoq uzilsa yoki backend o'chirilgan bo'lsa (Failed to fetch)
+    console.warn(`[API] Backendga ulanib bo'lmadi (${err.message}). Frontend avtonom mock tizimiga o'tilmoqda.`);
+    isMockOnly = true;
+    return await handleMockApi(endpoint, options);
   }
 }

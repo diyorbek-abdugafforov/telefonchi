@@ -88,9 +88,17 @@ export default function LoginPage() {
     }
   };
 
-  const fillAndLogin = (acc) => {
+  const fillAndLogin = async (acc) => {
     setForm({ login: acc.login, password: 'password123' });
     setError('');
+    setLoading(true);
+    try {
+      await login(acc.login, 'password123');
+    } catch (err) {
+      setError(err.message || "Login yoki parol noto'g'ri");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -225,10 +233,15 @@ export default function LoginPage() {
 
           {/* Quick Demo Roles Section */}
           <div className="mt-6 pt-5 border-t border-slate-800">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              Sinash uchun tayyor hisoblar (1-bosishda to'ldirish):
-            </p>
+            <div className="flex items-center justify-between mb-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                Sinash uchun tayyor hisoblar (1-bosishda kirish):
+              </p>
+              <span className="text-[11px] text-slate-400">
+                Parol: <code className="text-amber-400 font-mono font-bold bg-amber-400/10 px-1.5 py-0.5 rounded">password123</code>
+              </span>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {demoAccounts.map(acc => (
