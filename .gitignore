@@ -2,9 +2,9 @@
 node_modules/
 client/node_modules/
 
-# Production build
-client/dist/
-dist/
+# Production build (committed for reliable static hosting deployment)
+# client/dist/
+# dist/
 
 # SQLite WAL and lock files (the database itself pos_system.db is seeded automatically or included)
 server/data/*.db-shm
